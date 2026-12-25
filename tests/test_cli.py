@@ -35,6 +35,7 @@ def _mock_fp(dsn: str, name: str = "FP") -> MagicMock:
     fp.set_yellow_flame = AsyncMock()
     fp.set_heater = AsyncMock()
     fp.set_setpoint_c = AsyncMock()
+    fp.set_thermostat_off = AsyncMock()
     fp.set_eco_mode = AsyncMock()
     fp.set_boost_mode = AsyncMock()
     fp.set_ember_bed_brightness = AsyncMock()
@@ -211,6 +212,12 @@ class TestApplySet:
         fp = _mock_fp("AAA")
         await cli._apply_set(fp, prop, value)
         getattr(fp, method).assert_awaited_once_with(called_with)
+
+    async def test_setpoint_off_turns_the_thermostat_off(self) -> None:
+        fp = _mock_fp("AAA")
+        await cli._apply_set(fp, "setpoint", "off")
+        fp.set_thermostat_off.assert_awaited_once_with()
+        fp.set_setpoint_c.assert_not_awaited()
 
     async def test_unknown_prop(self) -> None:
         fp = _mock_fp("AAA")

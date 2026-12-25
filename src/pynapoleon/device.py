@@ -26,7 +26,11 @@ if TYPE_CHECKING:
 # Setpoint helpers (pure functions — easy to unit test)
 # ---------------------------------------------------------------------------
 def encode_setpoint_c(celsius: int) -> int:
-    """Encode a Celsius setpoint into the wire integer (``°C - 18``)."""
+    """Encode a Celsius setpoint into the wire integer (``°C - 17``).
+
+    Accepts 18..27 °C (wire 1..10). Use :meth:`Fireplace.set_thermostat_off`
+    to turn the thermostat off (wire 0).
+    """
     if celsius < C.TEMP_MIN_C:
         raise NapoleonValueError(
             f"set_temperature must be >= {C.TEMP_MIN_C} °C, got {celsius}"
@@ -38,8 +42,14 @@ def encode_setpoint_c(celsius: int) -> int:
     return celsius - C.TEMP_OFFSET_C
 
 
-def decode_setpoint_c(raw: int) -> int:
-    """Decode a wire integer back into Celsius."""
+def decode_setpoint_c(raw: int) -> int | None:
+    """Decode a wire integer into Celsius; ``None`` when the thermostat is off.
+
+    Values outside 1..10 are still decoded (``raw + 17``) so a firmware with a
+    wider range shows its real value instead of being hidden.
+    """
+    if raw == C.SETPOINT_OFF:
+        return None
     return raw + C.TEMP_OFFSET_C
 
 
@@ -275,6 +285,9 @@ class Fireplace:
         setpoint_c = (
             decode_setpoint_c(int(raw_setpoint)) if raw_setpoint is not None else None
         )
+        thermostat_on = (
+            int(raw_setpoint) != C.SETPOINT_OFF if raw_setpoint is not None else None
+        )
 
         return FireplaceState(
             power=_bool(_get(C.PROP_POWER)),
@@ -283,6 +296,7 @@ class Fireplace:
             yellow_flame=_flame_colour(_get(C.PROP_YELLOW_FLAME)),
             heater=_int(_get(C.PROP_HEATER)),
             setpoint_c=setpoint_c,
+            thermostat_on=thermostat_on,
             eco_mode=_bool(_get(C.PROP_ECO_MODE)),
             boost_mode=_bool(_get(C.PROP_BOOST_MODE)),
             ember_bed_rgb=_rgb(
@@ -428,6 +442,10 @@ class Fireplace:
         await self._write_batch(
             {C.PROP_SET_TEMPERATURE: encode_setpoint_c(celsius)}
         )
+
+    async def set_thermostat_off(self) -> None:
+        """Turn the thermostat off (``set_temperature`` = 0)."""
+        await self._write_batch({C.PROP_SET_TEMPERATURE: C.SETPOINT_OFF})
 
     async def set_eco_mode(self, on: bool) -> None:
         await self._write_batch({C.PROP_ECO_MODE: 1 if on else 0})

@@ -17,7 +17,10 @@ class FireplaceState:
     orange_flame: int | None = None
     yellow_flame: int | None = None
     heater: int | None = None
+    # Thermostat setpoint in °C; None when the thermostat is off or unknown.
     setpoint_c: int | None = None
+    # True when the thermostat is on (set_temperature > 0); None = unknown.
+    thermostat_on: bool | None = None
     eco_mode: bool | None = None
     boost_mode: bool | None = None
     ember_bed_rgb: tuple[int, int, int] | None = None

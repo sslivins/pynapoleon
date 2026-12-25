@@ -150,7 +150,10 @@ async def _apply_set(fp: Fireplace, prop: str, value: str) -> None:
     elif p == "heater":
         await fp.set_heater(_parse_int(value))
     elif p in ("setpoint_c", "setpoint"):
-        await fp.set_setpoint_c(_parse_int(value))
+        if value.strip().lower() == "off":
+            await fp.set_thermostat_off()
+        else:
+            await fp.set_setpoint_c(_parse_int(value))
     elif p == "eco":
         await fp.set_eco_mode(_parse_bool(value))
     elif p == "boost":

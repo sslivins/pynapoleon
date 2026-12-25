@@ -59,7 +59,7 @@ async def test_set_heater_accepts_known(fireplace_factory, good):
 
 
 @pytest.mark.set_params
-@pytest.mark.parametrize("bad_c", [17, 0, 31, -5])
+@pytest.mark.parametrize("bad_c", [17, 0, 28, -5])
 async def test_set_setpoint_rejects_out_of_range(fireplace_factory, bad_c):
     fp, _, _ = fireplace_factory()
     with pytest.raises(NapoleonValueError):
@@ -75,7 +75,7 @@ async def test_set_setpoint_writes_celsius_minus_offset(fireplace_factory):
     assert payload == {
         "batch_datapoints": [
             {
-                "datapoint": {"value": 5},
+                "datapoint": {"value": 6},
                 "dsn": "AC000W032261383",
                 "name": "set_temperature",
             }
@@ -173,3 +173,26 @@ async def test_apply_favourite_writes_name_and_active(fireplace_factory, slot):
         "current_viewing_favourites": slot,
         "favourite_active": 1,
     }
+
+
+@pytest.mark.set_params
+@pytest.mark.parametrize(
+    ("call", "prop", "wire"),
+    [
+        (lambda fp: fp.set_thermostat_off(), "set_temperature", 0),
+        (lambda fp: fp.set_setpoint_c(18), "set_temperature", 1),
+        (lambda fp: fp.set_setpoint_c(27), "set_temperature", 10),
+        (lambda fp: fp.set_heater(1), "heater", 1),
+        (lambda fp: fp.set_heater(2), "heater", 2),
+        (lambda fp: fp.set_eco_mode(True), "eco_mode", 1),
+        (lambda fp: fp.set_boost_mode(True), "boost_mode", 1),
+    ],
+)
+async def test_each_heat_mode_writes_only_its_own_property(
+    fireplace_factory, call, prop, wire
+):
+    """Heat modes are exclusive on the device; a write sends one property only."""
+    fp, client, _ = fireplace_factory()
+    await call(fp)
+    points = client.ayla_request.call_args.kwargs["json"]["batch_datapoints"]
+    assert [(p["name"], p["datapoint"]["value"]) for p in points] == [(prop, wire)]

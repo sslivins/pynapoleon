@@ -57,8 +57,9 @@ CHANGES: list[tuple[str, Any, str, Any]] = [
     ("yellow_flame", 5, "yellow_flame", 0),
     ("heater", 2, "heater", 2),
     ("heater", 0, "heater", 0),
-    ("set_temperature", 1, "setpoint_c", 19),
-    ("set_temperature", 0, "setpoint_c", 18),
+    ("set_temperature", 1, "setpoint_c", 18),
+    ("set_temperature", 10, "setpoint_c", 27),
+    ("set_temperature", 0, "setpoint_c", None),
     ("eco_mode", 1, "eco_mode", True),
     ("boost_mode", 0, "boost_mode", False),
     ("ember_bed_red", 7, "ember_bed_rgb", (7, 90, 0)),
@@ -122,7 +123,7 @@ async def test_raw_snapshot_decodes_every_field(raw_fireplace):
     assert state.flame_speed == 3
     assert (state.orange_flame, state.yellow_flame) == (3, 1)
     assert state.heater == 1
-    assert state.setpoint_c == 21  # wire set_temperature 3 (+18)
+    assert state.setpoint_c == 20  # wire set_temperature 3 (+17)
     assert (state.eco_mode, state.boost_mode) == (False, True)
     assert state.ember_bed_rgb == (255, 90, 0)
     assert state.ember_bed_brightness == 3
@@ -142,9 +143,11 @@ async def test_outside_change_shows_after_refresh(raw_fireplace, wire, value, fi
     dev.cloud[wire][1] = value  # changed by the Napoleon app / remote
     after = await fp.refresh()
     assert getattr(after, field) == expected
-    # Nothing else moved.
+    # Nothing else moved (set_temperature also drives thermostat_on).
+    moved = {field, "online"} | ({"thermostat_on"} if wire == "set_temperature" else set())
+    assert after.thermostat_on is (after.setpoint_c is not None)
     for f in dataclasses.fields(after):
-        if f.name not in (field, "online"):
+        if f.name not in moved:
             assert getattr(after, f.name) == getattr(before, f.name), f.name
 
 
@@ -164,7 +167,7 @@ async def test_set_temperature_beside_temperature(stub_client, order):
     for name in order:
         dev.cloud[name] = ["integer", raw[name]]
     state = await Fireplace(stub_client(), dev).refresh()
-    assert state.setpoint_c == 20
+    assert state.setpoint_c == 19
 
 
 @pytest.mark.get_params
