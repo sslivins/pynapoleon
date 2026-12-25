@@ -46,6 +46,29 @@ async def main():
 asyncio.run(main())
 ```
 
+## Heat modes
+
+The Napoleon app's heat modes map to these properties. They are mutually
+exclusive, and the fireplace clears the others itself about a second after a
+write, so write only the property for the mode you want.
+
+| Napoleon app | Write | Method |
+|---|---|---|
+| Fan only | `heater` = 1 | `set_heater(HEATER_FAN_ONLY)` |
+| On (full heat) | `heater` = 2 | `set_heater(HEATER_ON)` |
+| Eco (half heat) | `eco_mode` = 1 | `set_eco_mode(True)` |
+| Boost | `boost_mode` = 1 | `set_boost_mode(True)` |
+| Thermostat 18..27 °C | `set_temperature` = °C - 17 (1..10) | `set_setpoint_c(c)` |
+| Off | the active property = 0 | e.g. `set_heater(0)`, `set_thermostat_off()` |
+
+`set_temperature` = 0 means the thermostat is off: `state.setpoint_c` is then
+`None` and `state.thermostat_on` is `False`. There is no property for Boost's
+remaining time.
+
+**Changed in 0.0.7:** `setpoint_c` is `int | None` (`None` = thermostat off)
+and the range is 18..27 °C (wire = °C - 17; 0.0.6 used °C - 18 and 18..30).
+See CHANGELOG.md.
+
 ## CLI
 
 A small CLI is provided for manual testing:

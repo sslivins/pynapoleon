@@ -17,6 +17,7 @@ class FireplaceState:
     orange_flame: int | None = None
     yellow_flame: int | None = None
     heater: int | None = None
+    # Thermostat setpoint in °C; None when the thermostat is off or unknown.
     setpoint_c: int | None = None
     eco_mode: bool | None = None
     boost_mode: bool | None = None
@@ -29,6 +30,9 @@ class FireplaceState:
     # Cloud connection status; the other fields are the cloud's last-known
     # values and go stale while this is False. None = unknown.
     online: bool | None = None
+    # True when the thermostat is on (set_temperature > 0); None = unknown.
+    # Appended last (0.0.7) so positional construction from 0.0.6 still lines up.
+    thermostat_on: bool | None = None
 
 
 @dataclass

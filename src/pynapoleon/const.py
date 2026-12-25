@@ -110,13 +110,15 @@ SET_PROPERTY_NAMES: dict[str, str] = {
 # ---------------------------------------------------------------------------
 # Temperature encoding
 # ---------------------------------------------------------------------------
-# `set_temperature` is transmitted as integer (°C - 18). 0 is the lowest value
-# the app permits (= 18 °C). The upper bound is unverified — observed max
-# value on the wire was 5 (= 23 °C). Setting it conservatively at 30 °C until
-# live tests confirm the real ceiling; values above this are rejected.
-TEMP_OFFSET_C = 18
+# `set_temperature` is the thermostat: 0 = thermostat off, 1..10 = 18..27 °C
+# (wire = °C - 17). Recorded against the Napoleon app on 2026-12-25
+# (bdh-app-fireplace#10): the app wrote 1 for 18 °C, 3 for 20 °C and 10 for
+# 27 °C, and 0 when the thermostat was turned off. The device itself writes 0
+# when a manual heat mode takes over.
+SETPOINT_OFF = 0
+TEMP_OFFSET_C = 17
 TEMP_MIN_C = 18
-TEMP_MAX_C = 30
+TEMP_MAX_C = 27
 
 # ---------------------------------------------------------------------------
 # Capability ranges (inclusive on both ends)
@@ -134,7 +136,14 @@ FAVOURITES = ("partytime", "campfirewarmth", "summerday", "glowingsunset")
 # ---------------------------------------------------------------------------
 # Heater values
 # ---------------------------------------------------------------------------
-# Observed: 1, 2. Assumption (unverified): 0 = off.
+# Recorded against the Napoleon app (bdh-app-fireplace#10): 0 = off,
+# 1 = "Fan only" (blower, no heat), 2 = "On" (full heat). The app's other heat
+# modes are separate properties: "Eco" (half heat) is eco_mode=1 and "Boost"
+# is boost_mode=1. All modes, and the thermostat, are mutually exclusive: the
+# device clears the others itself within about a second of a write.
+HEATER_OFF = 0
+HEATER_FAN_ONLY = 1
+HEATER_ON = 2
 HEATER_VALUES = (0, 1, 2)
 
 # ---------------------------------------------------------------------------

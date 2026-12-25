@@ -12,7 +12,9 @@ from pynapoleon.models import DaySchedule
 @pytest.mark.unit
 @pytest.mark.parametrize(
     ("celsius", "wire"),
-    [(18, 0), (19, 1), (23, 5), (30, 12)],
+    # Recorded against the Napoleon app (bdh-app-fireplace#10): 18 °C -> 1,
+    # 20 °C -> 3, 27 °C -> 10.
+    [(18, 1), (20, 3), (23, 6), (27, 10)],
 )
 def test_setpoint_round_trip(celsius: int, wire: int) -> None:
     assert encode_setpoint_c(celsius) == wire
@@ -20,9 +22,15 @@ def test_setpoint_round_trip(celsius: int, wire: int) -> None:
 
 
 @pytest.mark.unit
-def test_setpoint_below_min_rejected() -> None:
+def test_setpoint_wire_zero_is_thermostat_off() -> None:
+    assert decode_setpoint_c(0) is None
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("celsius", [17, 28])
+def test_setpoint_outside_18_to_27_rejected(celsius: int) -> None:
     with pytest.raises(NapoleonValueError):
-        encode_setpoint_c(17)
+        encode_setpoint_c(celsius)
 
 
 @pytest.mark.unit

@@ -23,7 +23,8 @@ async def test_refresh_decodes_full_property_snapshot(
     assert state.orange_flame == 3
     assert state.yellow_flame == 1
     assert state.heater == 1
-    assert state.setpoint_c == 23  # 5 + 18
+    assert state.setpoint_c == 22  # 5 + 17
+    assert state.thermostat_on is True
     assert state.eco_mode is False
     assert state.boost_mode is True
     assert state.ember_bed_rgb == (255, 128, 0)
@@ -40,6 +41,7 @@ async def test_refresh_handles_missing_properties_as_none(fireplace_factory):
     state = await fp.refresh()
     assert state.power is None
     assert state.setpoint_c is None
+    assert state.thermostat_on is None
     assert state.ember_bed_rgb is None
     assert state.top_light_rgb is None
 
@@ -143,3 +145,16 @@ async def test_offline_after_online_is_reported(fireplace_factory, fake_response
     )
     await fp.refresh()
     assert fp.is_online is False
+
+
+@pytest.mark.get_params
+@pytest.mark.parametrize(
+    ("wire", "setpoint_c", "on"), [(0, None, False), (1, 18, True), (10, 27, True)]
+)
+async def test_set_temperature_decodes_off_and_range(
+    fireplace_factory, setpoint_property_values, wire, setpoint_c, on
+):
+    values = dict(setpoint_property_values, set_temperature=wire)
+    fp, _, _ = fireplace_factory(property_values=values)
+    state = await fp.refresh()
+    assert (state.setpoint_c, state.thermostat_on) == (setpoint_c, on)
