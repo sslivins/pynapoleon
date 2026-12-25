@@ -75,6 +75,39 @@ def _decode_flame_colour(wire_value: int) -> int:
     return _FLAME_COLOUR_OFF_WIRE - wire_value
 
 
+_WIRE_ATTR = "_pynapoleon_wire"
+
+
+def _capture_wire_names(dev: Any) -> None:
+    """Record ``{wire name: value}`` on ``dev`` before Ayla cleans the names.
+
+    ``Device.async_update`` hands the raw ``properties.json`` list to
+    ``_do_update``, which keys everything by a cleaned name (see
+    :meth:`Fireplace._wire_values`). Wrapping ``_do_update`` on the instance
+    keeps the raw names. Done once per device; mocks without a real
+    ``_do_update`` are left alone.
+    """
+    orig = getattr(dev, "_do_update", None)
+    if not callable(orig) or getattr(orig, "_pynapoleon_capture", False) is not False:
+        return
+
+    def _do_update(full_update: bool, properties: Any) -> Any:
+        wire: dict[str, Any] = {}
+        for p in properties or ():
+            prop = p.get("property") if isinstance(p, dict) else None
+            if isinstance(prop, dict) and isinstance(prop.get("name"), str):
+                wire[prop["name"]] = prop.get("value")
+        prev = getattr(dev, _WIRE_ATTR, None)
+        if not full_update and isinstance(prev, dict):
+            wire = {**prev, **wire}
+        result = orig(full_update, properties)
+        setattr(dev, _WIRE_ATTR, wire)
+        return result
+
+    _do_update._pynapoleon_capture = True  # type: ignore[attr-defined]
+    dev._do_update = _do_update
+
+
 # ---------------------------------------------------------------------------
 # Fireplace device
 # ---------------------------------------------------------------------------
@@ -85,6 +118,7 @@ class Fireplace:
         self._client = client
         self._ayla_device = ayla_device
         self._state = FireplaceState()
+        _capture_wire_names(ayla_device)
 
     # -- identity ----------------------------------------------------------
     @property
@@ -179,33 +213,41 @@ class Fireplace:
         self._state = state
         return self._state
 
-    def _wire_values(self) -> dict[str, Any]:
-        """``{Ayla wire name: value}`` from the last ``async_update``.
+    def _wire_values(self) -> dict[str, Any] | None:
+        """``{Ayla wire name: value}`` from the last update, or None without wire metadata.
 
         ayla-iot-unofficial keys ``properties_full`` / ``property_values`` by a
         *cleaned* name: it strips a ``set_``/``get_`` prefix whatever its case,
-        so the wire property ``set_temperature`` lands under ``temperature``.
-        Each entry still carries its wire ``name``, so read by that; looking
-        up the wire name in ``property_values`` silently returns nothing.
+        so ``set_temperature`` lands under ``temperature``, and a device that
+        also has ``temperature`` (or ``get_temperature``) keeps only whichever
+        came last. So read the raw names captured before that cleaning
+        (:func:`_capture_wire_names`). Failing that, use the wire ``name`` the
+        surviving ``properties_full`` entries carry. Only input with no wire
+        names at all (bare ``property_values``) falls back to the cleaned keys.
         """
-        full = getattr(self._ayla_device, "properties_full", None)
+        dev = self._ayla_device
+        captured = getattr(dev, _WIRE_ATTR, None)
+        if isinstance(captured, dict):
+            return captured
+        full = getattr(dev, "properties_full", None)
         try:
-            entries = list(full.values()) if full else []
+            entries = list(full.values()) if isinstance(full, dict) else []
         except (AttributeError, TypeError):
             entries = []
-        return {
+        named = {
             p["name"]: p.get("value")
             for p in entries
             if isinstance(p, dict) and isinstance(p.get("name"), str)
         }
+        return named or None
 
     def _build_state(self) -> FireplaceState:
         wire = self._wire_values()
         pv = self._ayla_device.property_values
 
         def _get(name: str) -> Any:
-            if name in wire:
-                return wire[name]
+            if wire is not None:
+                return wire.get(name)
             try:
                 return pv[name]
             except (KeyError, AttributeError, TypeError):

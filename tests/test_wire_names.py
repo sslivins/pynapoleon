@@ -146,3 +146,45 @@ async def test_outside_change_shows_after_refresh(raw_fireplace, wire, value, fi
     for f in dataclasses.fields(after):
         if f.name not in (field, "online"):
             assert getattr(after, f.name) == getattr(before, f.name), f.name
+
+
+# -- collisions: Ayla keys by the cleaned name, so read the raw wire names --
+
+
+@pytest.mark.get_params
+@pytest.mark.parametrize(
+    "order",
+    [("set_temperature", "temperature"), ("temperature", "set_temperature")],
+)
+async def test_set_temperature_beside_temperature(stub_client, order):
+    """Both clean to ``temperature``; the setpoint must come from ``set_temperature``."""
+    dev = RawCloudDevice()
+    del dev.cloud["set_temperature"]
+    raw = {"set_temperature": 2, "temperature": 9}
+    for name in order:
+        dev.cloud[name] = ["integer", raw[name]]
+    state = await Fireplace(stub_client(), dev).refresh()
+    assert state.setpoint_c == 20
+
+
+@pytest.mark.get_params
+async def test_lone_get_heater_is_not_read_as_heater(stub_client):
+    """``get_heater`` cleans to ``heater`` but isn't the ``heater`` property."""
+    dev = RawCloudDevice()
+    del dev.cloud["heater"]
+    dev.cloud["get_heater"] = ["integer", 2]
+    state = await Fireplace(stub_client(), dev).refresh()
+    assert state.heater is None
+    assert state.flame_speed == 3  # everything else still reads
+
+
+@pytest.mark.get_params
+async def test_capture_wraps_a_device_once(stub_client):
+    dev = RawCloudDevice()
+    first = Fireplace(stub_client(), dev)
+    wrapped = dev._do_update
+    second = Fireplace(stub_client(), dev)
+    assert dev._do_update is wrapped
+    dev.cloud["heater"][1] = 2
+    assert (await second.refresh()).heater == 2
+    assert (await first.refresh()).heater == 2
