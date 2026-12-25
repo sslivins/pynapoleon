@@ -72,9 +72,9 @@ SCHEDULE_CONST_FIELD = 5
 # written with a *lowercase* name and (with one exception) **no** ``set_``
 # prefix. The single exception is the user setpoint, whose Ayla name is
 # already ``set_temperature``. ayla-iot-unofficial's ``_clean_property_name``
-# only strips *uppercase* ``SET_``/``GET_`` prefixes, so the cleaned key
-# remains ``set_temperature`` in ``properties_full`` — the wire name and the
-# read-side key are identical.
+# strips a ``SET_``/``GET_`` prefix *case-insensitively*, so the read-side key
+# is ``temperature``, not the wire name. Reads therefore go by each entry's
+# wire ``name`` (see ``Fireplace._wire_values``), never by the cleaned key.
 #
 # This map is therefore the source of truth — do NOT derive the wire name
 # from the cleaned property name.

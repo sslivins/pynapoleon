@@ -179,10 +179,33 @@ class Fireplace:
         self._state = state
         return self._state
 
+    def _wire_values(self) -> dict[str, Any]:
+        """``{Ayla wire name: value}`` from the last ``async_update``.
+
+        ayla-iot-unofficial keys ``properties_full`` / ``property_values`` by a
+        *cleaned* name: it strips a ``set_``/``get_`` prefix whatever its case,
+        so the wire property ``set_temperature`` lands under ``temperature``.
+        Each entry still carries its wire ``name``, so read by that; looking
+        up the wire name in ``property_values`` silently returns nothing.
+        """
+        full = getattr(self._ayla_device, "properties_full", None)
+        try:
+            entries = list(full.values()) if full else []
+        except (AttributeError, TypeError):
+            entries = []
+        return {
+            p["name"]: p.get("value")
+            for p in entries
+            if isinstance(p, dict) and isinstance(p.get("name"), str)
+        }
+
     def _build_state(self) -> FireplaceState:
+        wire = self._wire_values()
         pv = self._ayla_device.property_values
 
         def _get(name: str) -> Any:
+            if name in wire:
+                return wire[name]
             try:
                 return pv[name]
             except (KeyError, AttributeError, TypeError):
