@@ -65,6 +65,10 @@ write, so write only the property for the mode you want.
 `None` and `state.thermostat_on` is `False`. There is no property for Boost's
 remaining time.
 
+**Changed in 0.0.7:** `setpoint_c` is `int | None` (`None` = thermostat off)
+and the range is 18..27 °C (wire = °C - 17; 0.0.6 used °C - 18 and 18..30).
+See CHANGELOG.md.
+
 ## CLI
 
 A small CLI is provided for manual testing:
